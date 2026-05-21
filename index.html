@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>COSMOS 3D - Interactive Solar System Simulator</title>
+    <meta name="description" content="Explore our solar system in a stunning interactive 3D WebGL simulator. Experience realistic orbital motion, rotate planets like Earth, Mars, and Jupiter, and view detailed celestial information with high-fidelity procedural graphics.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700&family=Orbitron:wght@400;600;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Main stylesheet -->
+    <link rel="stylesheet" href="styles.css">
+    
+    <!-- Three.js and OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+    <!-- 3D Canvas Viewport -->
+    <div id="canvas-container"></div>
+    
+    <!-- Ambient space dust particles (CSS/HTML backup for depth, though mostly done in WebGL) -->
+    <div class="space-overlay"></div>
+
+    <!-- Preloader Overlay -->
+    <div id="loader">
+        <div class="loader-content">
+            <h1 class="loader-title">COSMOS 3D</h1>
+            <p class="loader-subtitle">SYSTEM INITIALIZATION</p>
+            <div class="loader-bar-container">
+                <div id="loader-progress"></div>
+            </div>
+            <div id="loader-status">Generating procedural matrix...</div>
+        </div>
+    </div>
+
+    <!-- App Header -->
+    <header class="app-header">
+        <div class="brand">
+            <span class="brand-glow"></span>
+            <h1>COSMOS 3D</h1>
+            <span class="divider"></span>
+            <div class="sub-brand">
+                <h2>UNIVERSE SIMULATOR</h2>
+                <div class="live-indicator">
+                    <span class="ping-dot"></span>
+                    <span id="sim-time">TIME: 00:00:00</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- UI Sidebar: Control Panel (Left) -->
+    <aside class="control-panel panel glass">
+        <div class="panel-header">
+            <h3>CONTROL CENTER</h3>
+            <span class="header-line"></span>
+        </div>
+        
+        <div class="panel-content scrollable">
+            <!-- Navigation -->
+            <section class="control-section">
+                <h4>CELESTIAL SELECTOR</h4>
+                <div class="planet-grid">
+                    <button class="planet-select-btn active" data-planet="sun">
+                        <span class="btn-bullet sun-bg"></span> SUN
+                    </button>
+                    <button class="planet-select-btn" data-planet="mercury">
+                        <span class="btn-bullet mercury-bg"></span> MERCURY
+                    </button>
+                    <button class="planet-select-btn" data-planet="venus">
+                        <span class="btn-bullet venus-bg"></span> VENUS
+                    </button>
+                    <button class="planet-select-btn" data-planet="earth">
+                        <span class="btn-bullet earth-bg"></span> EARTH
+                    </button>
+                    <button class="planet-select-btn" data-planet="mars">
+                        <span class="btn-bullet mars-bg"></span> MARS
+                    </button>
+                    <button class="planet-select-btn" data-planet="jupiter">
+                        <span class="btn-bullet jupiter-bg"></span> JUPITER
+                    </button>
+                    <button class="planet-select-btn" data-planet="saturn">
+                        <span class="btn-bullet saturn-bg"></span> SATURN
+                    </button>
+                    <button class="planet-select-btn" data-planet="uranus">
+                        <span class="btn-bullet uranus-bg"></span> URANUS
+                    </button>
+                    <button class="planet-select-btn" data-planet="neptune">
+                        <span class="btn-bullet neptune-bg"></span> NEPTUNE
+                    </button>
+                </div>
+            </section>
+
+            <!-- Time Controls -->
+            <section class="control-section">
+                <h4>SIMULATION TIMELINE</h4>
+                <div class="timeline-controls">
+                    <button id="btn-play-pause" class="icon-btn" title="Play/Pause">
+                        <!-- Play Icon -->
+                        <svg class="icon icon-play hide" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        <!-- Pause Icon -->
+                        <svg class="icon icon-pause" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                    </button>
+                    <div class="speed-slider-container">
+                        <label for="speed-slider">Speed Factor: <span id="speed-value">1.0x</span></label>
+                        <input type="range" id="speed-slider" min="0" max="10" step="0.1" value="1">
+                    </div>
+                </div>
+            </section>
+
+            <!-- Scale Toggles -->
+            <section class="control-section">
+                <h4>VISUAL SCALE MODE</h4>
+                <div class="toggle-group">
+                    <button id="scale-artistic" class="toggle-btn active" title="Orrery scale: Sizes and orbits scaled for beautiful, clear visual exploration">
+                        ARTISTIC
+                    </button>
+                    <button id="scale-realistic" class="toggle-btn" title="Realistic scale: Physically proportioned orbits and sizes (warning: planets will appear very far apart)">
+                        REALISTIC
+                    </button>
+                </div>
+                <p class="scale-desc">Artistic scale adjusts orbital distances and planet sizes so they can be viewed and interacted with concurrently. Realistic scale simulates absolute true proportions.</p>
+            </section>
+
+            <!-- View Settings -->
+            <section class="control-section">
+                <h4>RENDER SETTINGS</h4>
+                <div class="switch-list">
+                    <label class="switch-item">
+                        <span>Render Orbits</span>
+                        <input type="checkbox" id="chk-orbits" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <label class="switch-item">
+                        <span>Cast Shadows</span>
+                        <input type="checkbox" id="chk-shadows" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <label class="switch-item">
+                        <span>Show Labels</span>
+                        <input type="checkbox" id="chk-labels" checked>
+                        <span class="slider"></span>
+                    </label>
+                    <label class="switch-item">
+                        <span>Atmosphere Glow</span>
+                        <input type="checkbox" id="chk-atmosphere" checked>
+                        <span class="slider"></span>
+                    </label>
+                </div>
+            </section>
+        </div>
+    </aside>
+
+    <!-- UI Sidebar: Planet Details (Right) -->
+    <aside class="details-panel panel glass hide" id="details-panel">
+        <div class="panel-header">
+            <h3>DATABANK</h3>
+            <span class="header-line"></span>
+        </div>
+        
+        <div class="panel-content scrollable">
+            <div class="details-hero">
+                <h2 id="detail-name">EARTH</h2>
+                <h4 id="detail-subtitle">THE BLUE PLANET</h4>
+            </div>
+
+            <p id="detail-description" class="detail-text">
+                Third planet from the Sun and the only astronomical object known to harbor life. Earth's temperate climate and abundance of water make it a unique, thriving biological sanctuary.
+            </p>
+
+            <section class="stats-section">
+                <h4>PHYSICAL SPECIFICATIONS</h4>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <span class="stat-label">DIAMETER</span>
+                        <span class="stat-value" id="stat-diameter">12,742 km</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">DISTANCE FROM SUN</span>
+                        <span class="stat-value" id="stat-distance">149.6M km</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">ORBITAL PERIOD</span>
+                        <span class="stat-value" id="stat-orbit">365.25 Days</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">ROTATION PERIOD</span>
+                        <span class="stat-value" id="stat-rotation">24 Hours</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">TEMPERATURE</span>
+                        <span class="stat-value" id="stat-temp">15°C Avg</span>
+                    </div>
+                    <div class="stat-card">
+                        <span class="stat-label">MOONS COUNT</span>
+                        <span class="stat-value" id="stat-moons">1 Moon</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="focus-section">
+                <button id="btn-focus" class="action-btn glow-btn">
+                    <svg class="btn-icon" viewBox="0 0 24 24"><path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm-7 7H3v4c0 1.1.9 2 2 2h4v-2H5v-4zM5 5h4V3H5c-1.1 0-2 .9-2 2v4h2V5zm14-2h-4v2h4v4h2V5c0-1.1-.9-2-2-2zm0 16h-4v2h4c1.1 0 2-.9 2-2v-4h-2v4z"/></svg>
+                    ORBIT CAMERA FOCUS
+                </button>
+            </section>
+        </div>
+    </aside>
+
+    <!-- Bottom Audio Panel -->
+    <div class="audio-panel glass">
+        <button id="btn-audio-toggle" class="audio-btn" title="Toggle Space Ambient Audio">
+            <!-- Mute Icon -->
+            <svg id="audio-icon-mute" class="icon" viewBox="0 0 24 24"><path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.03c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73 4.27 3zM12 4L9.91 6.09 12 8.18V4z"/></svg>
+            <!-- Unmute Icon -->
+            <svg id="audio-icon-unmute" class="icon hide" viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/></svg>
+        </button>
+        <span class="audio-title">AMBIENT FREQUENCY</span>
+        <div class="audio-waves" id="audio-waves">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+        </div>
+    </div>
+
+    <!-- UI Overlay for Instructions (Center Top) -->
+    <div class="navigation-hint">
+        <p>Drag to rotate | Scroll to zoom | Click planets to inspect</p>
+    </div>
+
+    <!-- Background Space Matrix scripts -->
+    <script src="noise.js"></script>
+    <script src="audio.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
